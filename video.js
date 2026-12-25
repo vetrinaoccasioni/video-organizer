@@ -43,6 +43,24 @@
   var anteprimaVideo = document.getElementById("anteprima-video");
   var btnScarica = document.getElementById("btn-scarica");
   var infoRisultato = document.getElementById("info-risultato");
+  // Audio del video: scelta, finestra di selezione e video intero
+  var boxSostituisci = document.getElementById("box-sostituisci");
+  var btnScegliAudio = document.getElementById("btn-scegli-audio");
+  var audioSceltoNome = document.getElementById("audio-scelto-nome");
+  var volumeAudio = document.getElementById("volume-audio");
+  var volumeAudioValore = document.getElementById("volume-audio-valore");
+  var checkDissolvenza = document.getElementById("check-dissolvenza");
+  var btnVideoIntero = document.getElementById("btn-video-intero");
+  var modaleAudio = document.getElementById("modale-audio");
+  var btnChiudiModale = document.getElementById("btn-chiudi-modale");
+  var schedaPronti = document.getElementById("scheda-pronti");
+  var schedaCarica = document.getElementById("scheda-carica");
+  var pannelloPronti = document.getElementById("pannello-pronti");
+  var pannelloCarica = document.getElementById("pannello-carica");
+  var elencoAudioPronti = document.getElementById("elenco-audio-pronti");
+  var btnScegliFileAudio = document.getElementById("btn-scegli-file-audio");
+  var inputFileAudio = document.getElementById("input-file-audio");
+  var nomeFileAudio = document.getElementById("nome-file-audio");
 
   // ---------- Stato ----------
   var fileCorrente = null;       // File scelto dall'utente
@@ -59,6 +77,24 @@
   var motorePronto = false;
   var motoreInCaricamento = false;
   var lavoroInCorso = false;
+
+  // ---------- Audio del video: catalogo e stato ----------
+  // Sottofondi musicali ORIGINALI creati da noi (sintesi da codice,
+  // vedi genera-audio.py): liberi da usare, 30 secondi, pensati per il loop.
+  var AUDIO_PRONTI = [
+    { file: "allegro",    nome: "Allegro",    descrizione: "Arpeggi leggeri in maggiore, ritmo vivace: per video allegri e presentazioni.", durata: "0:30" },
+    { file: "rilassante", nome: "Rilassante", descrizione: "Tappeto lento e morbido: per paesaggi, spiegazioni e momenti tranquilli.", durata: "0:30" },
+    { file: "energia",    nome: "Energia",    descrizione: "Pulsazione ritmica e basso: per sport, lavori in corso e video dinamici.", durata: "0:30" },
+    { file: "elegante",   nome: "Elegante",   descrizione: "Note tipo pianoforte, spaziate: per matrimoni, immobili e video raffinati.", durata: "0:30" },
+    { file: "festa",      nome: "Festa",      descrizione: "Brillante e festoso, con battiti di mani: per compleanni ed eventi.", durata: "0:30" },
+    { file: "cinema",     nome: "Cinema",     descrizione: "Tappeto ampio dal tono epico contenuto: per storie e ricordi importanti.", durata: "0:30" }
+  ];
+  var audioTipoScelto = null;    // "pronto" | "file" | null
+  var audioProntoScelto = null;  // voce di AUDIO_PRONTI scelta
+  var audioFileScelto = null;    // File audio caricato dall'utente
+  var audioDurataSec = null;     // durata nota dell'audio scelto (secondi)
+  var anteprimaSonora = null;    // elemento Audio per le anteprime in finestra
+  var anteprimaInRiproduzione = null; // chiave del brano in anteprima
 
   // ---------- Utilità ----------
   function formattaTempo(sec) {
@@ -347,6 +383,263 @@
     }
   }
 
+  // ---------- Audio del video: scelta e finestra ----------
+  function sceltaAudio() {
+    var sel = document.querySelector('input[name="scelta-audio"]:checked');
+    return sel ? sel.value : "originale";
+  }
+
+  function comportamentoAudio() {
+    var sel = document.querySelector('input[name="comportamento-audio"]:checked');
+    return sel ? sel.value : "loop";
+  }
+
+  function audioSceltoDisponibile() {
+    return (audioTipoScelto === "pronto" && !!audioProntoScelto) ||
+           (audioTipoScelto === "file" && !!audioFileScelto);
+  }
+
+  function nomeAudioScelto() {
+    if (audioTipoScelto === "pronto" && audioProntoScelto) {
+      return "sottofondo «" + audioProntoScelto.nome + "»";
+    }
+    if (audioTipoScelto === "file" && audioFileScelto) {
+      return "file «" + (audioFileScelto.name || "audio") + "»";
+    }
+    return null;
+  }
+
+  function aggiornaRigaAudioScelto() {
+    var nome = nomeAudioScelto();
+    if (nome) {
+      audioSceltoNome.textContent = "Audio scelto: " + nome + ". Verrà usato al posto dell'audio originale, con il volume e le opzioni qui sotto.";
+    } else {
+      audioSceltoNome.textContent = "Nessun audio scelto: premi «Scegli l'audio» per selezionarlo.";
+    }
+    var righe = elencoAudioPronti.querySelectorAll(".riga-audio");
+    for (var i = 0; i < righe.length; i++) {
+      var chiave = righe[i].getAttribute("data-file");
+      if (audioTipoScelto === "pronto" && audioProntoScelto && chiave === audioProntoScelto.file) {
+        righe[i].classList.add("scelto");
+      } else {
+        righe[i].classList.remove("scelto");
+      }
+    }
+  }
+
+  function sondaDurataAudio(url) {
+    audioDurataSec = null;
+    try {
+      var a = new Audio();
+      a.preload = "metadata";
+      a.addEventListener("loadedmetadata", function () {
+        if (isFinite(a.duration) && a.duration > 0) audioDurataSec = a.duration;
+      });
+      a.src = url;
+    } catch (e) { /* la durata serve solo per la dissolvenza: si può farne a meno */ }
+  }
+
+  function impostaAudioScelto(tipo, valore) {
+    audioTipoScelto = tipo;
+    if (tipo === "pronto") {
+      audioProntoScelto = valore;
+      audioFileScelto = null;
+      sondaDurataAudio("audio/" + valore.file + ".mp3");
+    } else {
+      audioFileScelto = valore;
+      audioProntoScelto = null;
+      sondaDurataAudio(URL.createObjectURL(valore));
+    }
+    var radio = document.querySelector('input[name="scelta-audio"][value="sostituisci"]');
+    if (radio) { radio.checked = true; aggiornaBoxAudio(); }
+    aggiornaRigaAudioScelto();
+  }
+
+  function aggiornaBoxAudio() {
+    boxSostituisci.style.display = sceltaAudio() === "sostituisci" ? "block" : "none";
+  }
+
+  var radioSceltaAudio = document.querySelectorAll('input[name="scelta-audio"]');
+  for (var ra = 0; ra < radioSceltaAudio.length; ra++) {
+    radioSceltaAudio[ra].addEventListener("change", aggiornaBoxAudio);
+  }
+  volumeAudio.addEventListener("input", function () {
+    volumeAudioValore.textContent = volumeAudio.value + "%";
+  });
+
+  // Finestra di scelta: apertura, chiusura, schede
+  function fermaAnteprimaSonora() {
+    if (anteprimaSonora) { try { anteprimaSonora.pause(); } catch (e) {} }
+    anteprimaInRiproduzione = null;
+    var pulsanti = elencoAudioPronti.querySelectorAll(".btn-ascolta");
+    for (var i = 0; i < pulsanti.length; i++) pulsanti[i].textContent = "▶ Ascolta";
+  }
+
+  function apriModaleAudio() {
+    modaleAudio.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  }
+
+  function chiudiModaleAudio() {
+    fermaAnteprimaSonora();
+    modaleAudio.style.display = "none";
+    document.body.style.overflow = "";
+  }
+
+  btnScegliAudio.addEventListener("click", apriModaleAudio);
+  btnChiudiModale.addEventListener("click", chiudiModaleAudio);
+  modaleAudio.addEventListener("click", function (e) {
+    if (e.target === modaleAudio) chiudiModaleAudio();
+  });
+
+  function mostraScheda(pronti) {
+    schedaPronti.classList.toggle("attiva", pronti);
+    schedaCarica.classList.toggle("attiva", !pronti);
+    pannelloPronti.style.display = pronti ? "block" : "none";
+    pannelloCarica.style.display = pronti ? "none" : "block";
+    if (!pronti) fermaAnteprimaSonora();
+  }
+  schedaPronti.addEventListener("click", function () { mostraScheda(true); });
+  schedaCarica.addEventListener("click", function () { mostraScheda(false); });
+
+  // Elenco degli audio pronti, con anteprima e scelta
+  AUDIO_PRONTI.forEach(function (brano) {
+    var riga = document.createElement("div");
+    riga.className = "riga-audio";
+    riga.setAttribute("data-file", brano.file);
+    var testi = document.createElement("div");
+    testi.className = "riga-testi";
+    var nome = document.createElement("div");
+    nome.className = "riga-nome";
+    nome.textContent = brano.nome;
+    var desc = document.createElement("div");
+    desc.className = "riga-desc";
+    desc.textContent = brano.descrizione;
+    testi.appendChild(nome);
+    testi.appendChild(desc);
+    var durataEl = document.createElement("span");
+    durataEl.className = "riga-durata";
+    durataEl.textContent = "⏱ " + brano.durata;
+    var btnAscolta = document.createElement("button");
+    btnAscolta.type = "button";
+    btnAscolta.className = "pulsante pulsante-blu btn-ascolta";
+    btnAscolta.textContent = "▶ Ascolta";
+    btnAscolta.addEventListener("click", function () {
+      if (anteprimaInRiproduzione === brano.file && anteprimaSonora && !anteprimaSonora.paused) {
+        fermaAnteprimaSonora();
+        return;
+      }
+      fermaAnteprimaSonora();
+      if (!anteprimaSonora) {
+        anteprimaSonora = new Audio();
+        anteprimaSonora.addEventListener("ended", fermaAnteprimaSonora);
+      }
+      anteprimaSonora.src = "audio/" + brano.file + ".mp3";
+      anteprimaInRiproduzione = brano.file;
+      btnAscolta.textContent = "⏸ Ferma";
+      var p = anteprimaSonora.play();
+      if (p && p.catch) p.catch(function () { fermaAnteprimaSonora(); });
+    });
+    var btnScegliBrano = document.createElement("button");
+    btnScegliBrano.type = "button";
+    btnScegliBrano.className = "pulsante";
+    btnScegliBrano.textContent = "Scegli";
+    btnScegliBrano.addEventListener("click", function () {
+      impostaAudioScelto("pronto", brano);
+      chiudiModaleAudio();
+      messaggio("Audio impostato: userò il sottofondo «" + brano.nome + "» al posto dell'audio originale.", "ok");
+    });
+    riga.appendChild(testi);
+    riga.appendChild(durataEl);
+    riga.appendChild(btnAscolta);
+    riga.appendChild(btnScegliBrano);
+    elencoAudioPronti.appendChild(riga);
+  });
+
+  // Caricamento di un file audio proprio
+  btnScegliFileAudio.addEventListener("click", function () { inputFileAudio.click(); });
+  inputFileAudio.addEventListener("change", function () {
+    var f = inputFileAudio.files && inputFileAudio.files[0];
+    inputFileAudio.value = "";
+    if (!f) return;
+    var nome = (f.name || "").toLowerCase();
+    var estOk = /\.(mp3|wav|m4a|ogg)$/.test(nome) || (f.type && f.type.indexOf("audio/") === 0);
+    if (!estOk) {
+      nomeFileAudio.textContent = "Formato non accettato: scegli un file MP3, WAV, M4A oppure OGG.";
+      return;
+    }
+    nomeFileAudio.textContent = "File scelto: " + f.name;
+    impostaAudioScelto("file", f);
+    chiudiModaleAudio();
+    messaggio("Audio impostato: userò il tuo file «" + f.name + "» al posto dell'audio originale.", "ok");
+  });
+
+  // Scrive l'audio scelto nella memoria del motore e ritorna il nome interno.
+  async function scriviAudioNelMotore() {
+    try {
+      if (audioTipoScelto === "pronto" && audioProntoScelto) {
+        var risposta = await fetch("audio/" + audioProntoScelto.file + ".mp3");
+        if (!risposta.ok) return null;
+        var datiAudio = new Uint8Array(await risposta.arrayBuffer());
+        await ffmpeg.writeFile("audio-scelto.mp3", datiAudio);
+        return "audio-scelto.mp3";
+      }
+      if (audioTipoScelto === "file" && audioFileScelto) {
+        var nomeF = (audioFileScelto.name || "audio.mp3").toLowerCase();
+        var m = nomeF.match(/\.(mp3|wav|m4a|ogg)$/);
+        var nomeInAudio = "audio-scelto." + (m ? m[1] : "mp3");
+        var fetchFile = window.FFmpegUtil.fetchFile;
+        await ffmpeg.writeFile(nomeInAudio, await fetchFile(audioFileScelto));
+        return nomeInAudio;
+      }
+    } catch (e) { /* gestito dal chiamante */ }
+    return null;
+  }
+
+  // Catena di filtri per il nuovo audio: volume, dissolvenza finale,
+  // eventuale riempimento di silenzio (apad) se deve fermarsi alla sua fine.
+  // durataUscita: durata del video prodotto (secondi), null se non nota.
+  // consentiPad: vero solo se l'uscita verrà comunque limitata con -t.
+  function filtroAudioCatena(durataUscita, consentiPad) {
+    var parti = [];
+    var vol = parseInt(volumeAudio.value, 10);
+    if (!isNaN(vol) && vol !== 100) parti.push("volume=" + (vol / 100).toFixed(2));
+    if (checkDissolvenza.checked && durataUscita && durataUscita > 0) {
+      var fineAudio = durataUscita;
+      if (comportamentoAudio() === "ferma" && audioDurataSec && audioDurataSec > 0) {
+        fineAudio = Math.min(audioDurataSec, durataUscita);
+      }
+      if (fineAudio > 2.2) {
+        parti.push("afade=t=out:st=" + (fineAudio - 2).toFixed(2) + ":d=2");
+      } else if (fineAudio > 0.6) {
+        parti.push("afade=t=out:st=0:d=" + fineAudio.toFixed(2));
+      }
+    }
+    if (comportamentoAudio() === "ferma" && consentiPad) parti.push("apad");
+    return parti.length ? parti.join(",") : null;
+  }
+
+  // Mostra il risultato (spezzone o video intero) con anteprima e download.
+  function mostraRisultato(blob, nomeScaricato, testoInfo, titolo) {
+    if (urlRisultato) URL.revokeObjectURL(urlRisultato);
+    urlRisultato = URL.createObjectURL(blob);
+    var titoloEl = sezioneRisultato.querySelector("h2");
+    if (titoloEl && titolo) titoloEl.textContent = titolo;
+    anteprimaVideo.src = urlRisultato;
+    btnScarica.href = urlRisultato;
+    btnScarica.setAttribute("download", nomeScaricato);
+    infoRisultato.textContent = testoInfo;
+    sezioneRisultato.style.display = "block";
+    sezioneRisultato.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function tipoMimeDaNome(nome) {
+    if (nome.endsWith(".webm")) return "video/webm";
+    if (nome.endsWith(".mkv")) return "video/x-matroska";
+    if (nome.endsWith(".mov")) return "video/quicktime";
+    return "video/mp4";
+  }
+
   // ---------- Taglio ----------
   function modoTaglio() {
     var sel = document.querySelector('input[name="modo-taglio"]:checked');
@@ -358,6 +651,11 @@
     if (lavoroInCorso) return;
     var dur = Math.round((fine - inizio) * 1000) / 1000;
     if (!(dur > 0)) { messaggio("Lo spezzone è vuoto: sposta la fine più avanti dell'inizio (bastano anche pochi secondi).", "errore"); return; }
+    var sceltaA = sceltaAudio();
+    if (sceltaA === "sostituisci" && !audioSceltoDisponibile()) {
+      messaggio("Hai scelto di sostituire l'audio, ma non hai ancora selezionato nessun audio: premi «Scegli l'audio» nella sezione «Audio del video».", "errore");
+      return;
+    }
     if (!(await assicuraMotore())) return;
     lavoroInCorso = true;
     btnTaglia.disabled = true;
@@ -367,7 +665,22 @@
       var nomeIn = "input." + estensione;
       impostaMotore("Carico il video nel motore…", 0);
       await ffmpeg.writeFile(nomeIn, await fetchFile(fileCorrente));
+      var nomeAudioIn = null;
+      if (sceltaA === "sostituisci") {
+        impostaMotore("Preparo l'audio scelto…", 0);
+        nomeAudioIn = await scriviAudioNelMotore();
+        if (!nomeAudioIn) {
+          nascondiMotore();
+          messaggio("Non sono riuscito a leggere l'audio scelto: riprova a sceglierlo dalla sezione «Audio del video».", "errore");
+          return;
+        }
+      }
       var modo = modoTaglio();
+      if (sceltaA === "sostituisci" && modo === "veloce") {
+        // La sostituzione richiede la ricodifica: si passa al taglio preciso.
+        modo = "preciso";
+        messaggio("Per sostituire l'audio uso il taglio preciso (ricodifica in MP4): la copia veloce non può cambiare la traccia audio.", "info");
+      }
       var nomeOut, args;
       if (modo === "veloce") {
         // Copia senza ricodifica: istantanea ma il taglio cade sul
@@ -376,15 +689,36 @@
         var estOut = ["mp4", "m4v", "mov", "webm", "mkv"].indexOf(estensione) >= 0 ? estensione : "mp4";
         nomeOut = "spezzone." + estOut;
         args = argomentiTaglio(inizio, dur)
-          .concat(["-i", nomeIn, "-c", "copy", "-avoid_negative_ts", "make_zero", nomeOut]);
+          .concat(["-i", nomeIn, "-c", "copy"]);
+        if (sceltaA === "muto") args.push("-an");
+        args.push("-avoid_negative_ts", "make_zero", nomeOut);
+      } else if (sceltaA === "sostituisci") {
+        // Taglio preciso con audio sostituito: video dal file (0),
+        // audio dal file scelto (1), ricodifica in MP4.
+        nomeOut = "spezzone.mp4";
+        var loopAudio = comportamentoAudio() === "loop";
+        args = argomentiTaglio(inizio, dur).concat(["-i", nomeIn]);
+        if (loopAudio) args.push("-stream_loop", "-1");
+        args.push("-i", nomeAudioIn,
+          "-map", "0:v:0", "-map", "1:a:0",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+          "-c:a", "aac", "-b:a", "160k");
+        var filtro = filtroAudioCatena(dur, true);
+        if (filtro) args.push("-af", filtro);
+        args.push("-t", dur.toFixed(3), "-movflags", "+faststart", nomeOut);
       } else {
         // Taglio preciso: ricodifica in MP4 (H.264/AAC), taglio al fotogramma.
+        // Con la scelta «muto» la traccia audio viene eliminata (-an).
         nomeOut = "spezzone.mp4";
         args = argomentiTaglio(inizio, dur)
           .concat(["-i", nomeIn,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-c:a", "aac", "-b:a", "160k",
-            "-movflags", "+faststart", nomeOut]);
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]);
+        if (sceltaA === "muto") {
+          args.push("-an");
+        } else {
+          args.push("-c:a", "aac", "-b:a", "160k");
+        }
+        args.push("-movflags", "+faststart", nomeOut);
       }
       impostaMotore(modo === "veloce" ? "Taglio veloce in corso…" : "Taglio preciso in corso: ricodifico lo spezzone in MP4…", 0);
       var esito = await ffmpeg.exec(args);
@@ -398,26 +732,114 @@
         return;
       }
       var dati = await ffmpeg.readFile(nomeOut);
-      var tipoMime = nomeOut.endsWith(".webm") ? "video/webm" : (nomeOut.endsWith(".mkv") ? "video/x-matroska" : "video/mp4");
-      var blob = new Blob([dati.buffer], { type: tipoMime });
-      if (urlRisultato) URL.revokeObjectURL(urlRisultato);
-      urlRisultato = URL.createObjectURL(blob);
+      var blob = new Blob([dati.buffer], { type: tipoMimeDaNome(nomeOut) });
       var nomeScaricato = nomeBase + "-spezzone-" + Math.round(inizio) + "s-" + Math.round(fine) + "s." + nomeOut.split(".").pop();
-      anteprimaVideo.src = urlRisultato;
-      btnScarica.href = urlRisultato;
-      btnScarica.setAttribute("download", nomeScaricato);
-      infoRisultato.textContent = "Spezzone pronto: da " + formattaTempo(inizio) + " a " + formattaTempo(fine) +
-        " (durata " + formattaTempo(dur) + "), peso " + formattaPeso(blob.size) + ". Guardalo in anteprima e poi scaricalo.";
-      sezioneRisultato.style.display = "block";
+      var descrAudio = sceltaA === "muto" ? " Senza audio (muto), come scelto." :
+        (sceltaA === "sostituisci" ? " Audio sostituito con " + nomeAudioScelto() + "." : "");
+      mostraRisultato(blob, nomeScaricato,
+        "Spezzone pronto: da " + formattaTempo(inizio) + " a " + formattaTempo(fine) +
+        " (durata " + formattaTempo(dur) + "), peso " + formattaPeso(blob.size) + "." + descrAudio +
+        " Guardalo in anteprima e poi scaricalo.",
+        "Il tuo spezzone è pronto");
       nascondiMotore();
       messaggio("Spezzone creato! Trovi l'anteprima e il pulsante di download qui sotto.", "ok");
-      sezioneRisultato.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } catch (e) {
       nascondiMotore();
       messaggio("Qualcosa è andato storto durante il taglio. Se il file è molto grande, riprova dal computer: i file oltre ~500 MB sono pesanti per il browser del telefono.", "errore");
     } finally {
       lavoroInCorso = false;
       btnTaglia.disabled = false;
+    }
+  });
+
+  // ---------- Video intero con audio modificato ----------
+  btnVideoIntero.addEventListener("click", async function () {
+    if (!fileCorrente) { messaggio("Prima carica un file video.", "errore"); return; }
+    if (lavoroInCorso) return;
+    var sceltaA = sceltaAudio();
+    if (sceltaA === "originale") {
+      messaggio("Hai scelto «Mantieni l'audio originale»: il video intero è già il file che hai caricato, non serve crearne un altro. Scegli «Senza audio» oppure «Sostituisci l'audio» per usare questo pulsante.", "info");
+      return;
+    }
+    if (sceltaA === "sostituisci" && !audioSceltoDisponibile()) {
+      messaggio("Hai scelto di sostituire l'audio, ma non hai ancora selezionato nessun audio: premi «Scegli l'audio» nella sezione «Audio del video».", "errore");
+      return;
+    }
+    if (!(await assicuraMotore())) return;
+    lavoroInCorso = true;
+    btnVideoIntero.disabled = true;
+    sezioneRisultato.style.display = "none";
+    try {
+      var fetchFile = window.FFmpegUtil.fetchFile;
+      var nomeIn = "input." + estensione;
+      impostaMotore("Carico il video nel motore…", 0);
+      await ffmpeg.writeFile(nomeIn, await fetchFile(fileCorrente));
+      var nomeOut, args;
+      if (sceltaA === "muto") {
+        var contenitoreOk = ["mp4", "m4v", "mov", "webm", "mkv"].indexOf(estensione) >= 0;
+        if (contenitoreOk) {
+          // Copia senza ricodifica, solo via la traccia audio: veloce.
+          nomeOut = "intero." + estensione;
+          args = ["-i", nomeIn, "-map", "0:v:0", "-c", "copy", "-an", nomeOut];
+        } else {
+          nomeOut = "intero.mp4";
+          args = ["-i", nomeIn,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-an", "-movflags", "+faststart", nomeOut];
+        }
+        impostaMotore("Creo il video intero senza audio…", 0);
+      } else {
+        impostaMotore("Preparo l'audio scelto…", 0);
+        var nomeAudioIn = await scriviAudioNelMotore();
+        if (!nomeAudioIn) {
+          nascondiMotore();
+          messaggio("Non sono riuscito a leggere l'audio scelto: riprova a sceglierlo dalla sezione «Audio del video».", "errore");
+          return;
+        }
+        nomeOut = "intero.mp4";
+        var durataNota = (durata > 0 && isFinite(durata)) ? Math.round(durata * 1000) / 1000 : null;
+        var loopAudio = comportamentoAudio() === "loop";
+        args = ["-i", nomeIn];
+        if (loopAudio) args.push("-stream_loop", "-1");
+        args.push("-i", nomeAudioIn,
+          "-map", "0:v:0", "-map", "1:a:0",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+          "-c:a", "aac", "-b:a", "160k");
+        var filtro = filtroAudioCatena(durataNota, !!durataNota);
+        if (filtro) args.push("-af", filtro);
+        if (durataNota) {
+          args.push("-t", durataNota.toFixed(3));
+        } else {
+          // Durata non nota: ci si ferma allo stream più corto (il video).
+          args.push("-shortest");
+        }
+        args.push("-movflags", "+faststart", nomeOut);
+        impostaMotore("Creo il video intero con il nuovo audio: ricodifico in MP4…", 0);
+      }
+      var esito = await ffmpeg.exec(args);
+      if (esito !== 0) {
+        nascondiMotore();
+        messaggio("Non sono riuscito a creare il video intero: il file potrebbe essere danneggiato o in un formato non gestibile. Prova con un altro file.", "errore");
+        return;
+      }
+      var dati = await ffmpeg.readFile(nomeOut);
+      var blob = new Blob([dati.buffer], { type: tipoMimeDaNome(nomeOut) });
+      var nomeScaricato = nomeBase + "-video-intero." + nomeOut.split(".").pop();
+      var descrAudio = sceltaA === "muto"
+        ? "Audio originale eliminato: il video è muto."
+        : "Audio sostituito con " + nomeAudioScelto() + ".";
+      mostraRisultato(blob, nomeScaricato,
+        "Video intero pronto (" + formattaPeso(blob.size) + "). " + descrAudio +
+        " Guardalo in anteprima e poi scaricalo.",
+        "Il tuo video intero è pronto");
+      nascondiMotore();
+      messaggio("Video intero creato! Trovi l'anteprima e il pulsante di download qui sotto.", "ok");
+    } catch (e) {
+      nascondiMotore();
+      messaggio("Qualcosa è andato storto durante la creazione del video intero. Se il file è molto grande, riprova dal computer: i file oltre ~500 MB sono pesanti per il browser del telefono.", "errore");
+    } finally {
+      lavoroInCorso = false;
+      btnVideoIntero.disabled = false;
     }
   });
 

@@ -1,6 +1,6 @@
 // Service worker Video Organizer Bisesi Gianluca — cache leggera per avvio rapido dell'app installata.
 // Nota: il motore di taglio (FFmpeg WebAssembly) e i moduli Firebase arrivano da CDN esterni e non vengono messi in cache qui.
-var CACHE = "video-organizer-v1";
+var CACHE = "video-organizer-v2";
 var PAGINE = [
   "./",
   "./index.html",
@@ -17,7 +17,13 @@ var PAGINE = [
   "./manifest.webmanifest",
   "./logo.webp",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./audio/allegro.mp3",
+  "./audio/rilassante.mp3",
+  "./audio/energia.mp3",
+  "./audio/elegante.mp3",
+  "./audio/festa.mp3",
+  "./audio/cinema.mp3"
 ];
 self.addEventListener("install", function (e) {
   e.waitUntil(

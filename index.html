@@ -119,6 +119,27 @@
       <label><input type="radio" name="modo-taglio" value="veloce"> <strong>Copia veloce</strong>: non ricodifica, è quasi istantanea, ma il taglio cade sul fotogramma chiave più vicino e non è possibile con tutti i formati.</label>
     </div>
 
+    <h2>Audio del video</h2>
+    <div class="opzioni-taglio" id="sezione-audio-scelta">
+      <label><input type="radio" name="scelta-audio" value="originale" checked> <strong>Mantieni l'audio originale</strong> del video.</label>
+      <label><input type="radio" name="scelta-audio" value="muto"> <strong>Senza audio</strong>: lo spezzone (o il video intero) verrà creato muto.</label>
+      <label><input type="radio" name="scelta-audio" value="sostituisci"> <strong>Sostituisci l'audio</strong>: via l'audio originale, dentro un sottofondo pronto o un file audio tuo.</label>
+      <div id="box-sostituisci" style="display:none">
+        <p style="text-align:center"><button type="button" id="btn-scegli-audio" class="pulsante pulsante-blu">🎧 Scegli l'audio</button></p>
+        <p id="audio-scelto-nome" class="nota" style="text-align:center">Nessun audio scelto: premi «Scegli l'audio» per selezionarlo.</p>
+        <label>Volume del nuovo audio: <strong><span id="volume-audio-valore">80%</span></strong>
+          <input type="range" id="volume-audio" min="0" max="100" step="1" value="80">
+        </label>
+        <label><input type="radio" name="comportamento-audio" value="loop" checked> Se l'audio è più corto del video, <strong>ripetilo in loop</strong> fino alla fine.</label>
+        <label><input type="radio" name="comportamento-audio" value="ferma"> Se l'audio è più corto del video, <strong>fermalo alla sua fine</strong>: il resto del video resta in silenzio.</label>
+        <label><input type="checkbox" id="check-dissolvenza" checked> <strong>Dissolvenza finale</strong> di 2 secondi: l'audio si abbassa dolcemente alla fine.</label>
+      </div>
+    </div>
+    <div class="azioni-video">
+      <button type="button" id="btn-video-intero" class="pulsante pulsante-blu">🎬 Crea il video intero con questo audio</button>
+    </div>
+    <p class="nota">«Crea il video intero» applica la scelta qui sopra (senza audio oppure audio sostituito) a tutto il video, senza tagliarlo. Se mantieni l'audio originale non serve: il video intero è già il file che hai caricato. La scelta dell'audio vale anche per lo spezzone creato con «Taglia».</p>
+
     <div class="azioni-video">
       <button type="button" id="btn-taglia" class="pulsante btn-taglia">✂️ Taglia lo spezzone</button>
     </div>
@@ -170,6 +191,10 @@
       <span class="numero">4</span>
       <p><strong>Taglia e scarica</strong>: premi «Taglia», guarda l'anteprima dello spezzone e scaricalo con un tocco.</p>
     </div>
+    <div class="passaggio">
+      <span class="numero">5</span>
+      <p><strong>Cambia l'audio, se vuoi</strong>: togli l'audio originale, crea il video muto oppure sostituiscilo con uno dei sottofondi pronti o con un file audio tuo, regolando volume, ripetizione in loop e dissolvenza finale. Vale per lo spezzone e per il video intero.</p>
+    </div>
   </div>
 
   <h2>Buono a sapersi</h2>
@@ -182,6 +207,9 @@
     </div>
     <div class="passaggio">
       <p><strong>🔒 Privacy vera</strong><br>I video non vengono caricati su nessun server: tutto il lavoro avviene nel tuo browser, sul tuo dispositivo.</p>
+    </div>
+    <div class="passaggio">
+      <p><strong>🎧 Audio su misura</strong><br>Puoi eliminare l'audio originale del video o sostituirlo: i sottofondi pronti sono musiche originali create da noi, durano 30 secondi e sono pensati per ripetersi in loop senza stacchi; oppure carichi un tuo file MP3, WAV, M4A o OGG. Se l'audio scelto è più lungo del video, viene tagliato alla fine del video; la sostituzione dell'audio usa sempre il taglio preciso (ricodifica in MP4).</p>
     </div>
     <div class="passaggio">
       <p><strong>📱 File grandi</strong><br>I file molto grandi (oltre ~500 MB) sono pesanti per il browser del telefono: se il taglio non riesce o è molto lento, riprova dal computer. Il motore di taglio si scarica una sola volta (~30 MB) e resta in cache.</p>
@@ -301,6 +329,28 @@
 <a href="https://gianlucabisesisocialmediamanager.space/" style="color:#ffb400">Gianluca Bisesi Social Media Manager</a> &middot;
 <a href="https://sitoa99.it/" style="color:#ffb400">Sito a 99€</a> &middot;
 <a href="https://www.vetrina2027.it/" style="color:#ffb400">Siti Web &amp; Social Media Manager</a>
+</div>
+
+<!-- FINESTRA SCELTA AUDIO -->
+<div id="modale-audio" class="modale" style="display:none" role="dialog" aria-modal="true" aria-labelledby="modale-audio-titolo">
+  <div class="modale-box">
+    <h2 id="modale-audio-titolo">Scegli l'audio</h2>
+    <div class="modale-schede">
+      <button type="button" id="scheda-pronti" class="scheda attiva">🎵 Audio già pronti</button>
+      <button type="button" id="scheda-carica" class="scheda">📂 Carica il tuo audio</button>
+    </div>
+    <div id="pannello-pronti">
+      <p class="nota">Sottofondi musicali originali creati da noi, liberi da usare nei tuoi video. Durano 30 secondi e sono pensati per ripetersi in loop senza stacchi. Premi «Ascolta» per sentirli e «Scegli» per usarli.</p>
+      <div id="elenco-audio-pronti"></div>
+    </div>
+    <div id="pannello-carica" style="display:none">
+      <p>Carica un file audio dal tuo dispositivo: sono accettati MP3, WAV, M4A e OGG. Anche il file audio resta sul tuo dispositivo, non viene caricato su nessun server.</p>
+      <p style="text-align:center"><button type="button" id="btn-scegli-file-audio" class="pulsante">📂 Scegli il file audio</button></p>
+      <input type="file" id="input-file-audio" accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg,.mp3,.wav,.m4a,.ogg" hidden>
+      <p id="nome-file-audio" class="nota" style="text-align:center"></p>
+    </div>
+    <p style="text-align:center"><button type="button" id="btn-chiudi-modale" class="pulsante pulsante-secondario">Chiudi</button></p>
+  </div>
 </div>
 
 <!-- Libreria del motore di taglio (CDN): i video dell'utente non vengono mai inviati a questi servizi, viene scaricato solo il codice dei programmi -->
