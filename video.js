@@ -7,7 +7,7 @@
   "use strict";
 
   var CDN_FFMPEG = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd/";
-  var CDN_UTIL = "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/umd/util.js";
+  var CDN_UTIL = "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/umd/index.js";
   var CDN_CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/";
 
   // ---------- Riferimenti alla pagina ----------

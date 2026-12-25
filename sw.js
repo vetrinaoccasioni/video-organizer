@@ -1,6 +1,6 @@
 // Service worker Video Organizer Bisesi Gianluca — cache leggera per avvio rapido dell'app installata.
 // Nota: il motore di taglio (FFmpeg WebAssembly) e i moduli Firebase arrivano da CDN esterni e non vengono messi in cache qui.
-var CACHE = "video-organizer-v2";
+var CACHE = "video-organizer-v3";
 var PAGINE = [
   "./",
   "./index.html",
